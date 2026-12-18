@@ -229,7 +229,7 @@ router.get(
         maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
       });
       return res.redirect(
-          `${process.env.REDIRECT}/admin-auth-success`
+          `${process.env.REDIRECT_TO_ADMIN}/admin-auth-success`
       );
     }  
 
@@ -243,7 +243,7 @@ router.get(
       });
 
       return res.redirect(
-        `${process.env.REDIRECT}/employee-auth-success`
+        `${process.env.REDIRECT_TO_EMPLOYEE}/employee-auth-success`
       );
     }
 
@@ -256,7 +256,7 @@ router.get(
       });
 
       return res.redirect(
-        "https://branch.kocart.online/branch-auth-success"
+        `${process.env.REDIRECT_TO_BRANCH}/branch-auth-success`
       );
     }
 
