@@ -4,26 +4,40 @@ import { Router } from "express";
 const router = Router()
 import dotenv from "dotenv"
 import { OAuth2Client } from 'google-auth-library'
-import user_model from "../model/user_model.js";
-import parcelANDtransport from "../model/parcelANDtransport.js";
-import busDriver from "../model/busDriver.js";
+import { checkSubscription } from "../middleware/subscription.js";
+import { adminAuth } from "../middleware/admin_auth.js";
+import { updateAdminLocation } from "../controller/authController.js";
+import { appEmployeeAuth, checkBusinessMail, employeeAuth } from "../middleware/employee_auth.js";
+import { employeeJoinBusiness, employeeLeaveBusiness, getEmployeeProfile } from "../controller/employee.js";
+import Employee from "../models/Employee.js";
 dotenv.config()
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 
-//websites
 
-// user log
-router.get("/google/client", (req, res, next) => {
+
+
+
+
+
+
+
+
+
+//--------------------------------------------websites-----------------------------------------------------------------
+//----------------------------------------admin or business------------------------------------------------------------
+
+//Admin login
+router.get("/google/admin", (req, res, next) => {
   passport.authenticate("google", {
     scope: ["profile", "email"],
-    state: "client",
+    state: "admin",
   })(req, res, next);
 });
 
-// save user cookie
-router.get("/client/cookie", (req, res) => {
-  const token = req.cookies?.at;
+// save Admin cookie
+router.get("/admin/cookie", (req, res) => {
+  const token = req.cookies?.toa;
 
   if (!token) {
     return res.status(401).json({ message: "No token" });
@@ -37,18 +51,79 @@ router.get("/client/cookie", (req, res) => {
   }
 });
 
-// partner log
-router.get("/google/admin", (req, res, next) => {
+//admin location update
+router.patch(
+  "/location/update",
+  adminAuth,
+  updateAdminLocation
+);
+
+//admin middleware route
+router.get(
+  "/admin/middleware",
+  adminAuth,
+  checkSubscription,
+  (req, res) => {
+    return res.status(200).json({
+      success: true,
+      authenticated: true,
+      user: req.admin,
+      subscription: req.subscription,
+      qr: req.qr,
+    });
+  }
+);
+
+//admin logout
+router.post("/logout", async (req, res) => {
+  try {
+    res.clearCookie("toa", {
+      httpOnly: true,
+      secure: process.env.SECURE,
+      sameSite: process.env.SAMESITE,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Logout successful",
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Logout failed",
+    });
+  }
+});
+
+
+//----------------------------------------------------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+//----------------------------------------------website---------------------------------------------------------------
+//----------------------------------------------employee--------------------------------------------------------------
+
+// employee log
+router.get("/google/employee", (req, res, next) => {
   passport.authenticate("google", {
     scope: ["profile", "email"],
-    state: "admin",
+    state: "employee",
   })(req, res, next);
 });
 
-// save partner cookie
-router.get("/admin/cookie", (req, res) => {
+// save employee cookie
+router.get("/employee/cookie", (req, res) => {
 
-  const token = req.cookies?.toa;
+  const token = req.cookies?.Em;
 
   if (!token) {
     return res.json({ message: "No token" });
@@ -63,20 +138,167 @@ router.get("/admin/cookie", (req, res) => {
 
 });
 
+//employee middleware route
+router.get(
+  "/employee/middleware",
+  employeeAuth,
+  checkBusinessMail,
+  (req, res) => { 
+    return res.status(200).json({
+      success: true,
+      employee: req.employee,
+      admin: req.admin
+    });
+  }
+);
 
+//employee join to business
+router.post("/employee/join-business", employeeAuth, employeeJoinBusiness);
 
+//employee business leave
+router.post("/employee/leave-business", employeeAuth, employeeLeaveBusiness);
 
-//log request
-router.get("/google/branch", (req, res, next) => {
-  passport.authenticate("google", {
-    scope: ["profile", "email"],
-    state: "branch",
-  })(req, res, next);
+//employee logout
+router.post("/employee/logout", (req, res) => {
+  res.clearCookie("EM", {
+    httpOnly: true,
+    secure: process.env.SECURE,
+    sameSite: process.env.SAMESITE,
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Employee logged out successfully",
+  });
 });
+
+//employee profile
+router.get("/profile", employeeAuth, getEmployeeProfile);
+
+
+//--------------------------------------------------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//---------------------------------------------------website----------------------------------------------------------
+//------------------------call back to save cookie token to admin, branch and employee--------------------------------
+
+router.get(
+  "/google/callback",
+  passport.authenticate("google", {
+    failureRedirect: `${process.env.REDIRECT}/login`,
+    session: false,
+  }),
+  async (req, res) => {
+    try {
+      console.log("STATE:", req.query.state);
+      console.log("USER:", req.user);
+
+      if (!req.user) {
+        return res.status(400).json({
+          success: false,
+          message: "req.user is undefined",
+
+        });
+      }
+
+      const role = req.query.state;
+
+      const token = jwt.sign(
+        { id: req.user._id },
+        process.env.JWT_SECRET,
+        { expiresIn: "100d" }
+      );
+
+    if (role === "admin") {
+      res.cookie("toa", token, {
+        httpOnly: true,
+        secure: process.env.SECURE, // production true
+        sameSite: process.env.SAMESITE, // production None
+        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
+      });
+      return res.redirect(
+          `${process.env.REDIRECT}/admin-auth-success`
+      );
+    }  
+
+    if (role === "employee") {
+      res.cookie("EM", token, {
+        httpOnly: true,
+        secure: process.env.SECURE,
+        sameSite: process.env.SAMESITE,
+        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
+        // domain: ".kocart.online",
+      });
+
+      return res.redirect(
+        `${process.env.REDIRECT}/employee-auth-success`
+      );
+    }
+
+    if (role === "branch") {
+      res.cookie("owner", token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "None",
+        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
+      });
+
+      return res.redirect(
+        "https://branch.kocart.online/branch-auth-success"
+      );
+    }
+
+       } catch (err) {
+      console.error(err);
+      res.status(500).json({
+        success: false,
+        error: err.message,
+      })
+    }
+  }
+);
+
+//---------------------------------------------------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//-----------------------------------------------app---------------------------------------------------------------
+//-------------------------------------------employee app---------------------------------------------------------
 
 router.post("/app/google/user", async (req, res) => {
   const { token, state } = req.body;
 
+  console.log(state)
   if (!token) {
     return res.status(400).json({ error: "Token is required" });
   }
@@ -97,37 +319,11 @@ router.post("/app/google/user", async (req, res) => {
     let account;
 
     switch (state) {
-      case "client":
-        account = await user_model.findOne({ googleId });
+      case "employee":
+        account = await Employee.findOne({ googleId });
 
         if (!account) {
-          account = await user_model.create({
-            googleId,
-            email,
-            name,
-            avatar,
-          });
-        }
-        break;
-
-      case "parcelandtransport":
-        account = await parcelANDtransport.findOne({ googleId });
-
-        if (!account) {
-          account = await parcelANDtransport.create({
-            googleId,
-            email,
-            name,
-            avatar,
-          });
-        }
-        break;
-
-         case "BusDriver":
-        account = await busDriver.findOne({ googleId });
-
-        if (!account) {
-          account = await busDriver.create({
+          account = await Employee.create({
             googleId,
             email,
             name,
@@ -167,138 +363,31 @@ router.post("/app/google/user", async (req, res) => {
   }
 });
 
-//call back 
+
+//employee app middleware route
 router.get(
-  "/google/callback",
-  passport.authenticate("google", {
-    failureRedirect: "http://localhost:5173/register",
-    session: false,
-  }),
-  async (req, res) => {
-    try {
-      console.log("STATE:", req.query.state);
-      console.log("USER:", req.user);
-
-      if (!req.user) {
-        return res.status(400).json({
-          success: false,
-          message: "req.user is undefined",
-
-        });
-      }
-
-      const role = req.query.state;
-
-      const token = jwt.sign(
-        { id: req.user._id },
-        process.env.JWT_SECRET,
-        { expiresIn: "100d" }
-      );
-
-    if (role === "parcel") {
-      res.cookie("parcelandtransport", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-      });
-      return res.redirect(
-        "https://parcelandtransport.kocart.online/parcel-auth-success"
-        // "https://localhost:5173/parcel-auth-success"
-      );
-    }  
-
-    if (role === "admin") {
-      res.cookie("toa", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-      });
-      return res.redirect(
-        "https://parcelandtransport.kocart.online/admin-auth-success"
-        // "http://localhost:5173/admin-auth-success"
-      );
-    }  
-
-    if (role === "branch") {
-      res.cookie("owner", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-      });
-
-      return res.redirect(
-        "https://branch.kocart.online/branch-auth-success"
-      );
-    }
-
-    if (role === "client") {
-      res.cookie("at", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-        // domain: ".kocart.online",
-      });
-
-      return res.redirect(
-        "https://www.kocart.online/client-auth-success"
-        // 'http://localhost:5173/client-auth-success'
-      );
-    }
-
-    if (role === "BusDriver") {
-      res.cookie("BusDriverToken", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-        // domain: ".kocart.online",
-      });
-
-      return res.redirect(
-        "https://bus.kocart.online/client-auth-success"
-        // 'http://localhost:5173/client-auth-success'
-      );
-    }
-
-
-       } catch (err) {
-      console.error(err);
-      res.status(500).json({
-        success: false,
-        error: err.message,
-      })
-    }
+  "/app/employee/middleware",
+  appEmployeeAuth,
+  checkBusinessMail,
+  (req, res) => { 
+    return res.status(200).json({
+      success: true,
+      employee: req.employee,
+      admin: req.admin
+    });
   }
 );
 
-// step 3: save town branch cookie
-router.get("/town/cookie", (req, res) => {
-  const token = req.cookies?.owner;
+//employee business join
+router.post("/app/employee/join-business", appEmployeeAuth, employeeJoinBusiness);
 
-  if (!token) {
-    return res.status(401).json({ message: "No token" });
-  }
+//employee business leave
+router.post("/app/employee/leave-business", appEmployeeAuth, employeeLeaveBusiness);
 
-  try {
-    const user = jwt.verify(token, process.env.JWT_SECRET);
-    res.json({ user });
-  } catch (err) {
-    res.status(401).json({ message: "Invalid token" });
-  }
-});
+//employee app profile
+router.get("/app/profile", appEmployeeAuth, getEmployeeProfile);
 
-
-
-router.get("/google/auto", (req, res, next) => {
-  passport.authenticate("google", {
-    scope: ["profile", "email"],
-    state: "auto",
-  })(req, res, next);
-});
+//------------------------------------------------------------------------------------------------------------------
 
 
 export default router

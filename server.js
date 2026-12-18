@@ -4,12 +4,15 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import passport from "passport";
 
-import user from './router/user_route.js';
-import UI from './router/Ul_router.js';
-import owner from './router/owner_route.js';
+import qrRouter from './router/QRcode.js';
 import log from './router/login.js'
-import parcel from './router/partner_route.js'
-import busDriver from './router/busdriver_route.js'
+import Attendance from './router/employeeAttendance.js'
+import emailRouter from "./router/AdminMailRouter.js"
+import AdminUI from './router/Admin.js'
+import dashboardRoutes from "./router/dashboardRoutes.js";
+import employeeRoutes from "./router/employeeRoutes.js";
+import attendanceRoutes from "./router/attendanceRoutes.js";
+
 import path from 'path'; 
    
 import { fileURLToPath } from "url";
@@ -30,9 +33,6 @@ const allowedOrigins = [
   "http://localhost:5173",
   "https://www.kocart.online",
   "https://kocart.online",
-  "https://delivery.kocart.online",
-  "https://branch.kocart.online",
-  "https://parcelandtransport.kocart.online",
 ];
 
 app.use(
@@ -62,17 +62,25 @@ app.use(
 
 
 app.get('/i', (req, res) => { 
-  res.send('connected')
+  res.send('connected') 
 }) 
 
 app.use(passport.initialize());
+  
+app.use('/auth', log);
+app.use("/api/qr", qrRouter);
+app.use("/api", Attendance);
 
-app.use('/auth', log)
-app.use('/api', user)
-app.use('/api', UI)
-app.use('/api', owner)
-app.use('/api', parcel)
-app.use('/api', busDriver)
+app.use("/api/email", emailRouter);
+
+
+app.use("/api", AdminUI);
+app.use("/api", dashboardRoutes);
+app.use("/api/admin/employees", employeeRoutes);
+
+app.use("/api/attendance", attendanceRoutes);
+
+
 
 
 const __filename = fileURLToPath(import.meta.url);
@@ -86,8 +94,9 @@ app.get("/slug", (req, res) => {
 
  
 dbconnection().then(() => {
-      app.listen(port, () => {
-            console.log(`server run at ${port} `)
-        })
+      app.listen(port, "0.0.0.0", () => {
+        console.log(`Server running at http://0.0.0.0:${port}`);
+      });
 }) 
-  
+   
+ 

@@ -5,22 +5,40 @@ dotenv.config()
 
 
 
-export const admintoa = async (req, res, next) => {
-    const token = req.cookies.toa
-    
-    if(!token){
-        return res.json({msg : "cookie not in broswer"})
+
+export const adminAuth = async (req, res, next) => {
+  try {
+    const token = req.cookies?.toa;
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        authenticated: false,
+        authenticatedRequired: true,
+        message: "Please login",
+      });
     }
-    try {
-        const decoded = jwt.verify(token, process.env.ADMINJWTOTPKEY)
-        req.admintoa = decoded
-        next()
-    
-        
-    } catch (error) {
-        res.json("soming wrong")
-    }
-}
+
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
+    req.admin = decoded;
+
+    next();
+
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      authenticated: false,
+      authenticatedRequired: true,
+      message: "Invalid or expired token",
+    });
+  }
+};
+
+
 
 //admin categorys
 export const appadminAuth = (req, res, next) => {

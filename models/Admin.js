@@ -7,18 +7,18 @@ const AdminSchema = new mongoose.Schema(
     googleId: String,
     name: String,
     email: String,
-    avatar: String,
+    profileImage: String,
 
-  merchantName: String,
-  image: String,
-  upiId: String,
+    BusinessName: {
+      type: String,
+    },
 
     fcmToken: {
       type: String,
       default: null,
     },
 
-    currentLocation: {
+    AdminLocation: {
       type: {
         type: String,
         enum: ["Point"],
@@ -29,10 +29,11 @@ const AdminSchema = new mongoose.Schema(
         default: [0, 0],
       },
     },
+    
     isActive: {
-    type: Boolean,
-    default: true
-  },
+      type: Boolean,
+      default: true
+    },
 
     lastLogin: {
       type: Date,
@@ -47,10 +48,10 @@ const AdminSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-AdminSchema.index({ currentLocation: "2dsphere" });
+AdminSchema.index({ AdminLocation: "2dsphere" });
 
 const Admin =
   mongoose.models.admin ||
-  mongoose.model("admin", AdminSchema);
+  mongoose.model("Admin", AdminSchema);
 
 export default Admin;
