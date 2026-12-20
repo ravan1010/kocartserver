@@ -68,12 +68,10 @@ export const checkBusinessMail = async (req, res, next) => {
     if (!admin || !employee.isActive) {
       return res.status(403).json({
         success: false,
-        message: "Business account not found",
+        message: "Business account not found OR use account not active",
         BusinessmailnotFound: true,
       });
     }
-
-    req.admin = admin;
 
     next();
 
