@@ -158,6 +158,7 @@ export const employeeLeaveBusiness = async (req, res) => {
     }
 
     employee.adminId = null;
+    employee.isActive = true;
     await employee.save();
 
     return res.status(200).json({
