@@ -47,7 +47,7 @@ export const checkBusinessMail = async (req, res, next) => {
 
     const employee = await Employee.findById(employeeId);
 
-    if (!employee || !employee.isActive) {
+    if (!employee) {
       return res.status(403).json({
         success: false,
         BusinessmailRequired: true,
@@ -65,7 +65,7 @@ export const checkBusinessMail = async (req, res, next) => {
 
     const admin = await Admin.findById(employee.adminId);
 
-    if (!admin) {
+    if (!admin || !employee.isActive) {
       return res.status(403).json({
         success: false,
         message: "Business account not found",
