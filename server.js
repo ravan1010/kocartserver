@@ -33,6 +33,8 @@ const allowedOrigins = [
   "http://localhost:5173",
   "https://www.kocart.online",
   "https://kocart.online",
+  "https://employee.kocart.online",
+  "https://branch.kocart.online"
 ];
 
 app.use(
