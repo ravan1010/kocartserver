@@ -72,7 +72,8 @@ export const checkBusinessMail = async (req, res, next) => {
         BusinessmailnotFound: true,
       });
     }
-
+  
+    req.admin = admin
     next();
 
   } catch (error) {

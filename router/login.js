@@ -138,6 +138,9 @@ router.get("/employee/cookie", (req, res) => {
 
 });
 
+
+
+
 //employee middleware route
 router.get(
   "/employee/middleware",
@@ -147,7 +150,7 @@ router.get(
     return res.status(200).json({
       success: true,
       employee: req.employee,
-      // admin: req.admin
+      admin: req.admin
     });
   }
 );
