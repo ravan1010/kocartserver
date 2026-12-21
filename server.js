@@ -34,7 +34,10 @@ const allowedOrigins = [
   "https://www.kocart.online",
   "https://kocart.online",
   "https://employee.kocart.online",
-  "https://branch.kocart.online"
+  "https://branch.kocart.online",
+  "https://www.degitalattendance.online",
+  "https://degitalattendance.online",
+  "https://employee.degitalattendance.online"
 ];
 
 app.use(
