@@ -5,12 +5,12 @@ const router = express.Router();
 
 router.post("/save-email", async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email, how } = req.body;
 
-    if (!email) {
+    if (!email || !how) {
       return res.status(400).json({
         success: false,
-        message: "Email is required",
+        message: "Email and how are required",
       });
     }
 
@@ -36,6 +36,7 @@ router.post("/save-email", async (req, res) => {
 
     const newEmail = await AdminMail.create({
       email: email.toLowerCase().trim(),
+      how: how.trim(),
     });
 
     res.status(201).json({

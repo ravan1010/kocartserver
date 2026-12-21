@@ -9,6 +9,12 @@ const AdminMailSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+
+    how: {
+      type: String,
+      required: true,
+      trim: true,
+    },
   },
   { timestamps: true }
 );
