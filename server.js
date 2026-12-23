@@ -13,6 +13,10 @@ import dashboardRoutes from "./router/dashboardRoutes.js";
 import employeeRoutes from "./router/employeeRoutes.js";
 import attendanceRoutes from "./router/attendanceRoutes.js";
 
+import OneEmployeeAttendanceRoutes from "./routes/OneEmployeeAttendanceRoutes.js";
+
+
+
 import path from 'path'; 
    
 import { fileURLToPath } from "url";
@@ -84,6 +88,8 @@ app.use("/api", dashboardRoutes);
 app.use("/api/admin/employees", employeeRoutes);
 
 app.use("/api/attendance", attendanceRoutes);
+
+app.use("/api/admin", OneEmployeeAttendanceRoutes);
 
 
 

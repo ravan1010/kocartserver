@@ -15,6 +15,6 @@ const router = express.Router();
 router.get("/", adminAuth, getAdminEmployees);
 router.get("/:id", adminAuth, getAdminEmployeeById);
 router.patch("/:id/status", adminAuth, updateEmployeeStatus);
-router.put("/:id", adminAuth, deleteEmployee);
+router.patch("/:id", adminAuth, deleteEmployee);
 
 export default router;

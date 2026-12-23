@@ -248,7 +248,7 @@ export const deleteEmployee = async (req, res) => {
         _id: req.params.id,
         adminId: req.admin.id,
       },
-      { $set: { adminId : "" } },
+      { $set: { adminId : null } },
       { new: true, runValidators: true }
     );
 
