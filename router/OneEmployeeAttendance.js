@@ -2,14 +2,15 @@
 import express from "express";
 import Attendance from "../models/Attendance.js";
 import Employee from "../models/Employee.js";
+import { adminAuth } from "../middleware/admin_auth.js";
 
 const router = express.Router();
 
 router.get(
-  "/employee/one/:employeeId/monthly-attendance",
+  "/employee/one/:employeeId/monthly-attendance", adminAuth,
   async (req, res) => {
     try {
-      const adminId = req.admintoa?.id;
+      const adminId = req.admin?.id;
       const { employeeId } = req.params;
       const { month } = req.query; // YYYY-MM
 

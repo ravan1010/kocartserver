@@ -72,6 +72,7 @@ app.use(
 
 app.get('/i', (req, res) => { 
   res.send('connected') 
+  console.log('/i')
 }) 
 
 app.use(passport.initialize());

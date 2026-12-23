@@ -156,7 +156,7 @@ export const employeeLeaveBusiness = async (req, res) => {
         message: "You are not connected to any business"
       });
     }
-
+ 
     employee.adminId = null;
     employee.isActive = true;
     await employee.save();
