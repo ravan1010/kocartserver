@@ -243,13 +243,17 @@ export const updateEmployeeStatus = async (req, res) => {
 
 export const deleteEmployee = async (req, res) => {
   try {
-    const employee = await Employee.findOneAndDelete({
-      _id: req.params.id,
-      adminId: req.admin.id,
-    });
+     const employee = await Employee.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        adminId: req.admin.id,
+      },
+      { $set: { adminId : "" } },
+      { new: true, runValidators: true }
+    );
 
     if (!employee) {
-      return res.status(404).json({
+      return res.status(404).json({ 
         success: false,
         message: "Employee not found",
       });

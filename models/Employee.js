@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 const employeeSchema = new mongoose.Schema({
 
     adminId: {
-        type: mongoose.Schema.Types.ObjectId,
+        type: mongoose.Schema.Types.ObjectId,   
         ref: "Admin",
     },
 

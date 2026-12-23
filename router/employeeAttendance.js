@@ -10,7 +10,7 @@ router.get(
   getAttendanceStatus
 );
 
-router.post(   
+router.post(    
   "/employee/attendance/verify",
   employeeAuth,
   verifyEmployeeAttendance
