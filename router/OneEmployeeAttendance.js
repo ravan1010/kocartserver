@@ -6,7 +6,7 @@ import Employee from "../models/Employee.js";
 const router = express.Router();
 
 router.get(
-  "/employee/:employeeId/monthly-attendance",
+  "/employee/one/:employeeId/monthly-attendance",
   async (req, res) => {
     try {
       const adminId = req.admintoa?.id;

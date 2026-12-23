@@ -11,9 +11,9 @@ import emailRouter from "./router/AdminMailRouter.js"
 import AdminUI from './router/Admin.js'
 import dashboardRoutes from "./router/dashboardRoutes.js";
 import employeeRoutes from "./router/employeeRoutes.js";
-import attendanceRoutes from "./router/attendanceRoutes.js";
+import attendanceRoutes from "./router/attendanceRoutes.js"; 
 
-import OneEmployeeAttendanceRoutes from "./routes/OneEmployeeAttendanceRoutes.js";
+import OneEmployeeAttendanceRoutes from "./router/OneEmployeeAttendance.js";
 
 
 
