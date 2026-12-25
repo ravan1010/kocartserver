@@ -13,7 +13,7 @@ import Employee from "../models/Employee.js";
 dotenv.config()
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-
+import { randomUUID } from "crypto";
 
 
 
@@ -162,17 +162,50 @@ router.post("/employee/join-business", employeeAuth, employeeJoinBusiness);
 router.post("/employee/leave-business", employeeAuth, employeeLeaveBusiness);
 
 //employee logout
-router.post("/employee/logout", (req, res) => {
-  res.clearCookie("EM", {
-    httpOnly: true,
-    secure: process.env.SECURE,
-    sameSite: process.env.SAMESITE,
-  });
+router.post("/employee/logout", async (req, res) => {
+  try {
+    const employee = await Employee.findOne({
+      _id: req.employee.id,
+      loginSessionIdWeb: req.employee.sid,
+    });
 
-  return res.status(200).json({
-    success: true,
-    message: "Employee logged out successfully",
-  });
+    if (!employee) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid session",
+      });
+    }
+
+    const now = new Date();
+
+    employee.loginSessionIdWeb = null;
+    employee.loginSessionExpiresAtWeb = null;
+
+    // Block next login for 24 hours
+    employee.loginBlockedUntilWeb = new Date(
+      now.getTime() + 24 * 60 * 60 * 1000
+    );
+
+    await employee.save();
+
+    res.clearCookie("EM", {
+      httpOnly: true,
+      secure: process.env.SECURE,
+      sameSite: process.env.SAMESITE,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful",
+      loginBlockedUntilWeb: employee.loginBlockedUntilWeb,
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
 });
 
 //employee profile
@@ -238,20 +271,92 @@ router.get(
     }  
 
     if (role === "employee") {
-      res.cookie("EM", token, {
-        httpOnly: true,
-        secure: process.env.SECURE,
-        sameSite: process.env.SAMESITE,
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-        // domain: ".kocart.online",
-      });
+  const now = new Date();
 
-      return res.redirect(
-        `https://employee.degitalattendance.online/employee-auth-success`
-          // `${process.env.REDIRECT_TO_EMPLOYEE}/employee-auth-success`
+  // Check employee's 24-hour logout restriction
+  const employee = await Employee.findById(req.user._id);
 
-      );
-    }
+  if (!employee) {
+    return res.redirect(
+      "https://employee.degitalattendance.online/login?error=employee_not_found"
+    );
+  }
+
+  if (
+    employee.loginBlockedUntilWeb &&
+    employee.loginBlockedUntilWeb > now
+  ) {
+    return res.redirect(
+      "https://employee.degitalattendance.online/login?error=login_blocked"
+    );
+  }
+
+  // Generate new device session
+  const sessionId = randomUUID();
+
+  const sessionExpiry = new Date(
+    now.getTime() + 100 * 24 * 60 * 60 * 1000
+  );
+
+  // Atomic update: only allow login if no active session exists
+  const updatedEmployee = await Employee.findOneAndUpdate(
+    {
+      _id: employee._id,
+
+      $and: [
+        {
+          $or: [
+            { loginSessionIdWeb: null },
+            { loginSessionExpiresAtWeb: { $lte: now } },
+            { loginSessionExpiresAtWeb: null },
+            { loginSessionExpiresAtWeb: { $exists: false } },
+          ],
+        },
+        {
+          $or: [
+            { loginBlockedUntilWeb: null },
+            { loginBlockedUntilWeb: { $lte: now } },
+            { loginBlockedUntilWeb: { $exists: false } },
+          ],
+        },
+      ],
+    },
+    {
+      $set: {
+        loginSessionIdWeb: sessionId,
+        loginSessionExpiresAtWeb: sessionExpiry,
+        loginBlockedUntilWeb: null,
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedEmployee) {
+    return res.redirect(
+      "https://employee.degitalattendance.online/login?error=already_logged_in"
+    );
+  }
+
+  const token = jwt.sign(
+    {
+      id: updatedEmployee._id,
+      sid: sessionId,
+    },
+    process.env.JWTOTPKEY,
+    { expiresIn: "100d" }
+  );
+
+  res.cookie("EM", token, {
+    httpOnly: true,
+    secure: process.env.SECURE,
+    sameSite: process.env.SAMESITE,
+    maxAge: 100 * 24 * 60 * 60 * 1000,
+  });
+
+  return res.redirect(
+    "https://employee.degitalattendance.online/employee-auth-success"
+  );
+}
 
     if (role === "branch") {
       res.cookie("owner", token, {
@@ -304,12 +409,22 @@ router.get(
 router.post("/app/google/user", async (req, res) => {
   const { token, state } = req.body;
 
-  console.log(state)
   if (!token) {
-    return res.status(400).json({ error: "Token is required" });
+    return res.status(400).json({
+      success: false,
+      error: "Token is required",
+    });
   }
 
   try {
+    if (state !== "employee") {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid state",
+      });
+    }
+
+    // Verify Google token
     const ticket = await client.verifyIdToken({
       idToken: token,
       audience: process.env.GOOGLE_CLIENT_ID,
@@ -322,53 +437,166 @@ router.post("/app/google/user", async (req, res) => {
     const name = payload.name;
     const avatar = payload.picture;
 
-    let account;
-
-    switch (state) {
-      case "employee":
-        account = await Employee.findOne({ googleId });
-
-        if (!account) {
-          account = await Employee.create({
-            googleId,
-            email,
-            name,
-            avatar,
-          });
-        }
-        break;
-
-      default:
-        return res.status(400).json({
-          success: false,
-          error: "Invalid state",
-        });
+    if (!email || !payload.email_verified) {
+      return res.status(401).json({
+        success: false,
+        error: "Google email not verified",
+      });
     }
 
+    // Find or create employee
+    let account = await Employee.findOne({ googleId });
+
+    if (!account) {
+      account = await Employee.findOne({ email });
+
+      if (account) {
+        account.googleId = googleId;
+        await account.save();
+      } else {
+        account = await Employee.create({
+          googleId,
+          email,
+          name,
+          avatar,
+        });
+      }
+    }
+
+    const now = new Date();
+
+    // Check 24-hour logout restriction
+    if (
+      account.loginBlockedUntil &&
+      account.loginBlockedUntil > now
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: "login_blocked",
+        message: "Login blocked. Try again after 24 hours.",
+        loginBlockedUntil: account.loginBlockedUntil,
+      });
+    }
+
+    // Generate new session ID
+    const sessionId = randomUUID();
+
+    const sessionExpiry = new Date(
+      now.getTime() + 100 * 24 * 60 * 60 * 1000
+    );
+
+    // Atomic single-device login
+    const updatedEmployee = await Employee.findOneAndUpdate(
+      {
+        _id: account._id,
+
+        $and: [
+          {
+            $or: [
+              { loginSessionId: null },
+              { loginSessionId: { $exists: false } },
+              { loginSessionExpiresAt: null },
+              { loginSessionExpiresAt: { $lte: now } },
+            ],
+          },
+          {
+            $or: [
+              { loginBlockedUntil: null },
+              { loginBlockedUntil: { $exists: false } },
+              { loginBlockedUntil: { $lte: now } },
+            ],
+          },
+        ],
+      },
+      {
+        $set: {
+          loginSessionId: sessionId,
+          loginSessionExpiresAt: sessionExpiry,
+          loginBlockedUntil: null,
+        },
+      },
+      { new: true }
+    );
+
+    // Another device already logged in
+    if (!updatedEmployee) {
+      return res.status(403).json({
+        success: false,
+        error: "already_logged_in",
+        message: "You are already logged in on another device.",
+      });
+    }
+
+    // Create JWT with session ID
     const jwtToken = jwt.sign(
       {
-        id: account._id,
+        id: updatedEmployee._id,
+        sid: sessionId,
       },
       process.env.JWT_SECRET,
       {
         expiresIn: "100d",
       }
     );
-    res.json({
+
+    return res.json({
       success: true,
       token: jwtToken,
-      userId: account._id,
+      userId: updatedEmployee._id,
       role: state,
+      message: "Login successful",
     });
+
   } catch (err) {
     console.error(err);
-    res.status(401).json({
+
+    return res.status(500).json({
       success: false,
-      error: "Invalid Google token",
+      error: "Google login failed",
     });
   }
 });
 
+
+router.post("/app/employee/logout",appEmployeeAuth ,async (req, res) => {
+  try {
+    const employee = await Employee.findOne({
+      _id: req.employee.id,
+      loginSessionId: req.employee.sid,
+    });
+
+    if (!employee) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid session",
+      });
+    }
+
+    const now = new Date();
+
+    employee.loginSessionId = null;
+    employee.loginSessionExpiresAt = null;
+
+    // Block login for 24 hours
+    employee.loginBlockedUntil = new Date(
+      now.getTime() + 24 * 60 * 60 * 1000
+    );
+
+    await employee.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful",
+      loginBlockedUntil: employee.loginBlockedUntil,
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+});
 
 //employee app middleware route
 router.get(

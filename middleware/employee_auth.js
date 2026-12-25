@@ -9,29 +9,55 @@ import Admin from "../models/Admin.js";
 
 
 export const employeeAuth = async (req, res, next) => {
-    const token = req.cookies?.EM
-     
-    if (!token) {
+  const token = req.cookies?.EM;
+
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      authenticated: false,
+      message: "Please login",
+    });
+  }
+
+  try {
+    const decoded = jwt.verify(
+      token,
+      process.env.JWTOTPKEY
+    );
+
+    // Old tokens without sid are not accepted
+    if (!decoded.id || !decoded.sid) {
       return res.status(401).json({
         success: false,
-        authenticated: false,
-        authenticatedRequired: true,
-        message: "Please login",
+        message: "Please login again",
       });
     }
-    
-    try {
-        const decoded = jwt.verify(token, process.env.JWTOTPKEY)
 
-        req.employee = decoded
+    const employee = await Employee.findById(decoded.id);
 
-        next()
-        
-        
-    } catch (error) {
-        res.status(400).json("soming wrong")
+    if (
+      !employee ||
+      employee.loginSessionIdWeb !== decoded.sid ||
+      !employee.loginSessionExpiresAtWeb ||
+      employee.loginSessionExpiresAtWeb <= new Date()
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired. Please login again.",
+      });
     }
-}
+
+    req.employee = decoded;
+
+    next();
+
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: "Unauthorized",
+    });
+  }
+};
 
 export const checkBusinessMail = async (req, res, next) => {
   const employeeId = req.employee.id;
@@ -91,23 +117,50 @@ export const checkBusinessMail = async (req, res, next) => {
 
 //app auth
 
-export const appEmployeeAuth = (req, res, next) => {
+export const appEmployeeAuth = async (req, res, next) => {
   const token = req.header("Authorization")?.replace("Bearer ", "");
 
   if (!token) {
     return res.status(401).json({
+      success: false,
       message: "No token",
     });
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(
+  token,
+  process.env.JWT_SECRET
+);
+
+    if (!decoded.id || !decoded.sid) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login again",
+      });
+    }
+
+    const employee = await Employee.findById(decoded.id);
+
+    if (
+      !employee ||
+      employee.loginSessionIdWeb !== decoded.sid ||
+      !employee.loginSessionExpiresAtWeb ||
+      employee.loginSessionExpiresAtWeb <= new Date()
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired or logged out",
+      });
+    }
 
     req.employee = decoded;
 
     next();
+
   } catch (err) {
     return res.status(401).json({
+      success: false,
       message: "Invalid token",
     });
   }

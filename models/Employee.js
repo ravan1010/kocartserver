@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 const employeeSchema = new mongoose.Schema({
 
     adminId: {
-        type: mongoose.Schema.Types.ObjectId,   
+        type: mongoose.Schema.Types.ObjectId,
         ref: "Admin",
     },
 
@@ -15,6 +15,36 @@ const employeeSchema = new mongoose.Schema({
 
     Department: String,
     employeeID: String,
+
+    loginSessionIdWeb: {
+        type: String,
+        default: null,
+    },
+
+    loginSessionExpiresAtWeb: {
+        type: Date,
+        default: null,
+    },
+
+    loginBlockedUntilWeb: {
+        type: Date,
+        default: null,
+    },
+
+      loginSessionId: {
+        type: String,
+        default: null,
+    },
+
+    loginSessionExpiresAt: {
+        type: Date,
+        default: null,
+    },
+
+    loginBlockedUntil: {
+        type: Date,
+        default: null,
+    },
 
     isActive: {
         type: Boolean,
