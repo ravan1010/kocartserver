@@ -30,7 +30,7 @@ const generateEmployeeID = async (adminId) => {
     );
   }
 
-  return `EMP${String(counter.sequence).padStart(3, "0")}`;
+  return `EMP${String(counter.sequence).padStart(9, "0")}`;
 };
 
 
