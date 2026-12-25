@@ -37,9 +37,9 @@ export const employeeAuth = async (req, res, next) => {
 
     if (
       !employee ||
-      employee.loginSessionIdWeb !== decoded.sid ||
-      !employee.loginSessionExpiresAtWeb ||
-      employee.loginSessionExpiresAtWeb <= new Date()
+      employee.loginSessionId !== decoded.sid ||
+      !employee.loginSessionExpiresAt ||
+      employee.loginSessionExpiresAt <= new Date()
     ) {
       return res.status(401).json({
         success: false,
@@ -144,9 +144,9 @@ export const appEmployeeAuth = async (req, res, next) => {
 
     if (
       !employee ||
-      employee.loginSessionIdWeb !== decoded.sid ||
-      !employee.loginSessionExpiresAtWeb ||
-      employee.loginSessionExpiresAtWeb <= new Date()
+      employee.loginSessionId !== decoded.sid ||
+      !employee.loginSessionExpiresAt ||
+      employee.loginSessionExpiresAt <= new Date()
     ) {
       return res.status(401).json({
         success: false,

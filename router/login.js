@@ -189,7 +189,7 @@ router.post("/employee/logout", async (req, res) => {
   try {
     const employee = await Employee.findOne({
       _id: req.employee.id,
-      loginSessionIdWeb: req.employee.sid,
+      loginSessionId: req.employee.sid,
     });
 
     if (!employee) {
@@ -201,11 +201,11 @@ router.post("/employee/logout", async (req, res) => {
 
     const now = new Date();
 
-    employee.loginSessionIdWeb = null;
-    employee.loginSessionExpiresAtWeb = null;
+    employee.loginSessionId = null;
+    employee.loginSessionExpiresAt = null;
 
     // Block next login for 24 hours
-    employee.loginBlockedUntilWeb = new Date(
+    employee.loginBlockedUntil = new Date(
       now.getTime() + 24 * 60 * 60 * 1000
     );
 
@@ -220,7 +220,7 @@ router.post("/employee/logout", async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Logout successful",
-      loginBlockedUntilWeb: employee.loginBlockedUntilWeb,
+      loginBlockedUntil: employee.loginBlockedUntil,
     });
 
   } catch (error) {
@@ -348,8 +348,8 @@ router.get(
   }
 
   if (
-    employee.loginBlockedUntilWeb &&
-    employee.loginBlockedUntilWeb > now
+    employee.loginBlockedUntil &&
+    employee.loginBlockedUntil > now
   ) {
     return res.redirect(
       "https://employee.degitalattendance.online/login?error=login_blocked"
@@ -371,26 +371,26 @@ router.get(
       $and: [
         {
           $or: [
-            { loginSessionIdWeb: null },
-            { loginSessionExpiresAtWeb: { $lte: now } },
-            { loginSessionExpiresAtWeb: null },
-            { loginSessionExpiresAtWeb: { $exists: false } },
+            { loginSessionId: null },
+            { loginSessionExpiresAt: { $lte: now } },
+            { loginSessionExpiresAt: null },
+            { loginSessionExpiresAt: { $exists: false } },
           ],
         },
         {
           $or: [
-            { loginBlockedUntilWeb: null },
-            { loginBlockedUntilWeb: { $lte: now } },
-            { loginBlockedUntilWeb: { $exists: false } },
+            { loginBlockedUntil: null },
+            { loginBlockedUntil: { $lte: now } },
+            { loginBlockedUntil: { $exists: false } },
           ],
         },
       ],
     },
     {
       $set: {
-        loginSessionIdWeb: sessionId,
-        loginSessionExpiresAtWeb: sessionExpiry,
-        loginBlockedUntilWeb: null,
+        loginSessionId: sessionId,
+        loginSessionExpiresAt: sessionExpiry,
+        loginBlockedUntil: null,
       },
     },
     { new: true }

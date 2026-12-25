@@ -27,6 +27,7 @@ export const adminAuth = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         message: "Please login again",
+        loginAgain: true,
       });
     }
 
