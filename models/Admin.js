@@ -29,15 +29,20 @@ const AdminSchema = new mongoose.Schema(
         default: [0, 0],
       },
     },
-    loginSessionId: {
-  type: String,
-  default: null,
-},
 
-loginSessionExpiresAt: {
-  type: Date,
-  default: null,
-},
+
+   loginSessions: [
+  {
+    sessionId: {
+      type: String,
+      required: true,
+    },
+    expiresAt: {
+      type: Date,
+      required: true,
+    },
+  },
+],
     
     isActive: {
       type: Boolean,

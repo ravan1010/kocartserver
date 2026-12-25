@@ -26,26 +26,28 @@ export const adminAuth = async (req, res, next) => {
     if (!decoded.id || !decoded.sid) {
       return res.status(401).json({
         success: false,
-        message: "Please login again",
-        loginAgain: true,
+        message: "Invalid session",
       });
     }
 
-    const admin = await Admin.findById(decoded.id);
+    const admin = await Admin.findOne({
+      _id: decoded.id,
+      loginSessions: {
+        $elemMatch: {
+          sessionId: decoded.sid,
+          expiresAt: { $gt: new Date() },
+        },
+      },
+    });
 
-    if (
-      !admin ||
-      admin.loginSessionId !== decoded.sid ||
-      !admin.loginSessionExpiresAt ||
-      admin.loginSessionExpiresAt <= new Date()
-    ) {
+    if (!admin) {
       return res.status(401).json({
         success: false,
         message: "Session expired or invalid",
       });
     }
 
-req.admin = {
+    req.admin = {
       id: admin._id,
       sid: decoded.sid,
     };

@@ -78,26 +78,18 @@ router.get(
 //admin logout
 router.post("/logout", adminAuth, async (req, res) => {
   try {
-    const admin = await Admin.findOneAndUpdate(
+    await Admin.updateOne(
       {
         _id: req.admin.id,
-        loginSessionId: req.admin.sid,
       },
       {
-        $set: {
-          loginSessionId: null,
-          loginSessionExpiresAt: null,
+        $pull: {
+          loginSessions: {
+            sessionId: req.admin.sid,
+          },
         },
-      },
-      { new: true }
+      }
     );
-
-    if (!admin) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid session",
-      });
-    }
 
     res.clearCookie("toa", {
       httpOnly: true,
@@ -107,7 +99,7 @@ router.post("/logout", adminAuth, async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Admin logout successful",
+      message: "Logout successful",
     });
 
   } catch (error) {
@@ -116,7 +108,6 @@ router.post("/logout", adminAuth, async (req, res) => {
       message: error.message,
     });
   }
-
 });
 
 
@@ -281,58 +272,88 @@ router.get(
       );
 
     if (role === "admin") {
-  const now = new Date();
-  const sessionId = randomUUID();
 
-  const sessionExpiry = new Date(
-    now.getTime() + 100 * 24 * 60 * 60 * 1000
-  );
+const now = new Date();
+const sessionId = randomUUID();
 
-  // Atomic single-device login
-  const updatedAdmin = await Admin.findOneAndUpdate(
-    {
-      _id: req.user._id,
-      $or: [
-        { loginSessionId: null },
-        { loginSessionId: { $exists: false } },
-        { loginSessionExpiresAt: null },
-        { loginSessionExpiresAt: { $lte: now } },
+const sessionExpiry = new Date(
+  now.getTime() + 100 * 24 * 60 * 60 * 1000
+);
+
+// Remove expired sessions and add a new one,
+// only if fewer than 4 active sessions exist.
+const updatedAdmin = await Admin.findOneAndUpdate(
+  {
+    _id: req.user._id,
+    $expr: {
+      $lt: [
+        {
+          $size: {
+            $filter: {
+              input: { $ifNull: ["$loginSessions", []] },
+              as: "session",
+              cond: { $gt: ["$$session.expiresAt", now] },
+            },
+          },
+        },
+        4,
       ],
     },
+  },
+  [
     {
       $set: {
-        loginSessionId: sessionId,
-        loginSessionExpiresAt: sessionExpiry,
+        loginSessions: {
+          $concatArrays: [
+            {
+              $filter: {
+                input: { $ifNull: ["$loginSessions", []] },
+                as: "session",
+                cond: { $gt: ["$$session.expiresAt", now] },
+              },
+            },
+            {
+              $literal: [
+                {
+                  sessionId,
+                  expiresAt: sessionExpiry,
+                },
+              ],
+            },
+          ],
+        },
       },
     },
-    { new: true }
-  );
+  ],
+  { new: true }
+);
 
-  if (!updatedAdmin) {
-    return res.redirect(
-      `${process.env.REDIRECT}/login?error=already_logged_in`
-    );
-  }
-
-  const adminToken = jwt.sign(
-    {
-      id: updatedAdmin._id,
-      sid: sessionId,
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: "100d" }
-  );
-
-  res.cookie("toa", adminToken, {
-    httpOnly: true,
-    secure: process.env.SECURE,
-    sameSite: process.env.SAMESITE,
-    maxAge: 100 * 24 * 60 * 60 * 1000,
-  });
-
+if (!updatedAdmin) {
   return res.redirect(
-    "https://www.degitalattendance.online/admin-auth-success"
+    `${process.env.REDIRECT}/login?error=device_limit`
   );
+}
+
+const adminToken = jwt.sign(
+  {
+    id: updatedAdmin._id,
+    sid: sessionId,
+  },
+  process.env.JWT_SECRET,
+  { expiresIn: "100d" }
+);
+
+res.cookie("toa", adminToken, {
+  httpOnly: true,
+  secure: process.env.SECURE,
+  sameSite: process.env.SAMESITE,
+  maxAge: 100 * 24 * 60 * 60 * 1000,
+});
+
+return res.redirect(
+  "https://www.degitalattendance.online/admin-auth-success"
+);
+
 } 
 
     if (role === "employee") {
