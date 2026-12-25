@@ -160,7 +160,7 @@ router.get(
   "/employee/middleware",
   employeeAuth,
   checkBusinessMail,
-  (req, res) => { 
+  (req, res) => {
     return res.status(200).json({
       success: true,
       employee: req.employee,
@@ -176,7 +176,7 @@ router.post("/employee/join-business", employeeAuth, employeeJoinBusiness);
 router.post("/employee/leave-business", employeeAuth, employeeLeaveBusiness);
 
 //employee logout
-router.post("/employee/logout", async (req, res) => {
+router.post("/employee/logout",employeeAuth ,async (req, res) => {
   try {
     const employee = await Employee.findOne({
       _id: req.employee.id,
@@ -210,7 +210,7 @@ router.post("/employee/logout", async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Logout successful",
+      message: "Logout successful",  
       loginBlockedUntil: employee.loginBlockedUntil,
     });
 
@@ -271,193 +271,193 @@ router.get(
         { expiresIn: "100d" }
       );
 
-    if (role === "admin") {
+      if (role === "admin") {
 
-const now = new Date();
-const sessionId = randomUUID();
+        const now = new Date();
+        const sessionId = randomUUID();
 
-const sessionExpiry = new Date(
-  now.getTime() + 100 * 24 * 60 * 60 * 1000
-);
+        const sessionExpiry = new Date(
+          now.getTime() + 100 * 24 * 60 * 60 * 1000
+        );
 
-// Remove expired sessions and add a new one,
-// only if fewer than 4 active sessions exist.
-const updatedAdmin = await Admin.findOneAndUpdate(
-  {
-    _id: req.user._id,
-    $expr: {
-      $lt: [
-        {
-          $size: {
-            $filter: {
-              input: { $ifNull: ["$loginSessions", []] },
-              as: "session",
-              cond: { $gt: ["$$session.expiresAt", now] },
-            },
-          },
-        },
-        4,
-      ],
-    },
-  },
-  [
-    {
-      $set: {
-        loginSessions: {
-          $concatArrays: [
-            {
-              $filter: {
-                input: { $ifNull: ["$loginSessions", []] },
-                as: "session",
-                cond: { $gt: ["$$session.expiresAt", now] },
-              },
-            },
-            {
-              $literal: [
+        // Remove expired sessions and add a new one,
+        // only if fewer than 4 active sessions exist.
+        const updatedAdmin = await Admin.findOneAndUpdate(
+          {
+            _id: req.user._id,
+            $expr: {
+              $lt: [
                 {
-                  sessionId,
-                  expiresAt: sessionExpiry,
+                  $size: {
+                    $filter: {
+                      input: { $ifNull: ["$loginSessions", []] },
+                      as: "session",
+                      cond: { $gt: ["$$session.expiresAt", now] },
+                    },
+                  },
                 },
+                4,
               ],
             },
+          },
+          [
+            {
+              $set: {
+                loginSessions: {
+                  $concatArrays: [
+                    {
+                      $filter: {
+                        input: { $ifNull: ["$loginSessions", []] },
+                        as: "session",
+                        cond: { $gt: ["$$session.expiresAt", now] },
+                      },
+                    },
+                    {
+                      $literal: [
+                        {
+                          sessionId,
+                          expiresAt: sessionExpiry,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
           ],
-        },
-      },
-    },
-  ],
-  { new: true }
-);
+          { new: true }
+        );
 
-if (!updatedAdmin) {
-  return res.redirect(
-    `${process.env.REDIRECT}/login?error=device_limit`
-  );
-}
+        if (!updatedAdmin) {
+          return res.redirect(
+            `${process.env.REDIRECT}/login?error=device_limit`
+          );
+        }
 
-const adminToken = jwt.sign(
-  {
-    id: updatedAdmin._id,
-    sid: sessionId,
-  },
-  process.env.JWT_SECRET,
-  { expiresIn: "100d" }
-);
+        const adminToken = jwt.sign(
+          {
+            id: updatedAdmin._id,
+            sid: sessionId,
+          },
+          process.env.JWT_SECRET,
+          { expiresIn: "100d" }
+        );
 
-res.cookie("toa", adminToken, {
-  httpOnly: true,
-  secure: process.env.SECURE,
-  sameSite: process.env.SAMESITE,
-  maxAge: 100 * 24 * 60 * 60 * 1000,
-});
+        res.cookie("toa", adminToken, {
+          httpOnly: true,
+          secure: process.env.SECURE,
+          sameSite: process.env.SAMESITE,
+          maxAge: 100 * 24 * 60 * 60 * 1000,
+        });
 
-return res.redirect(
-  "https://www.degitalattendance.online/admin-auth-success"
-);
+        return res.redirect(
+          "https://www.degitalattendance.online/admin-auth-success"
+        );
 
-} 
+      }
 
-    if (role === "employee") {
-  const now = new Date();
+      if (role === "employee") {
+        const now = new Date();
 
-  // Check employee's 24-hour logout restriction
-  const employee = await Employee.findById(req.user._id);
+        // Check employee's 24-hour logout restriction
+        const employee = await Employee.findById(req.user._id);
 
-  if (!employee) {
-    return res.redirect(
-      "https://employee.degitalattendance.online/login?error=employee_not_found"
-    );
-  }
+        if (!employee) {
+          return res.redirect(
+            "https://employee.degitalattendance.online/login?error=employee_not_found"
+          );
+        }
 
-  if (
-    employee.loginBlockedUntil &&
-    employee.loginBlockedUntil > now
-  ) {
-    return res.redirect(
-      "https://employee.degitalattendance.online/login?error=login_blocked"
-    );
-  }
+        if (
+          employee.loginBlockedUntil &&
+          employee.loginBlockedUntil > now
+        ) {
+          return res.redirect(
+            "https://employee.degitalattendance.online/login?error=login_blocked"
+          );
+        }
 
-  // Generate new device session
-  const sessionId = randomUUID();
+        // Generate new device session
+        const sessionId = randomUUID();
 
-  const sessionExpiry = new Date(
-    now.getTime() + 100 * 24 * 60 * 60 * 1000
-  );
+        const sessionExpiry = new Date(
+          now.getTime() + 100 * 24 * 60 * 60 * 1000
+        );
 
-  // Atomic update: only allow login if no active session exists
-  const updatedEmployee = await Employee.findOneAndUpdate(
-    {
-      _id: employee._id,
+        // Atomic update: only allow login if no active session exists
+        const updatedEmployee = await Employee.findOneAndUpdate(
+          {
+            _id: employee._id,
 
-      $and: [
-        {
-          $or: [
-            { loginSessionId: null },
-            { loginSessionExpiresAt: { $lte: now } },
-            { loginSessionExpiresAt: null },
-            { loginSessionExpiresAt: { $exists: false } },
-          ],
-        },
-        {
-          $or: [
-            { loginBlockedUntil: null },
-            { loginBlockedUntil: { $lte: now } },
-            { loginBlockedUntil: { $exists: false } },
-          ],
-        },
-      ],
-    },
-    {
-      $set: {
-        loginSessionId: sessionId,
-        loginSessionExpiresAt: sessionExpiry,
-        loginBlockedUntil: null,
-      },
-    },
-    { new: true }
-  );
+            $and: [
+              {
+                $or: [
+                  { loginSessionId: null },
+                  { loginSessionExpiresAt: { $lte: now } },
+                  { loginSessionExpiresAt: null },
+                  { loginSessionExpiresAt: { $exists: false } },
+                ],
+              },
+              {
+                $or: [
+                  { loginBlockedUntil: null },
+                  { loginBlockedUntil: { $lte: now } },
+                  { loginBlockedUntil: { $exists: false } },
+                ],
+              },
+            ],
+          },
+          {
+            $set: {
+              loginSessionId: sessionId,
+              loginSessionExpiresAt: sessionExpiry,
+              loginBlockedUntil: null,
+            },
+          },
+          { new: true }
+        );
 
-  if (!updatedEmployee) {
-    return res.redirect(
-      "https://employee.degitalattendance.online/login?error=already_logged_in"
-    );
-  }
+        if (!updatedEmployee) {
+          return res.redirect(
+            "https://employee.degitalattendance.online/login?error=already_logged_in"
+          );
+        }
 
-  const token = jwt.sign(
-    {
-      id: updatedEmployee._id,
-      sid: sessionId,
-    },
-    process.env.JWTOTPKEY,
-    { expiresIn: "100d" }
-  );
+        const token = jwt.sign(
+          {
+            id: updatedEmployee._id,
+            sid: sessionId,
+          },
+          process.env.JWTOTPKEY,
+          { expiresIn: "100d" }
+        );
 
-  res.cookie("EM", token, {
-    httpOnly: true,
-    secure: process.env.SECURE,
-    sameSite: process.env.SAMESITE,
-    maxAge: 100 * 24 * 60 * 60 * 1000,
-  });
+        res.cookie("EM", token, {
+          httpOnly: true,
+          secure: process.env.SECURE,
+          sameSite: process.env.SAMESITE,
+          maxAge: 100 * 24 * 60 * 60 * 1000,
+        });
 
-  return res.redirect(
-    "https://employee.degitalattendance.online/employee-auth-success"
-  );
-}
+        return res.redirect(
+          "https://employee.degitalattendance.online/employee-auth-success"
+        );
+      }
 
-    if (role === "branch") {
-      res.cookie("owner", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-      });
+      if (role === "branch") {
+        res.cookie("owner", token, {
+          httpOnly: true,
+          secure: true,
+          sameSite: "None",
+          maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
+        });
 
-      return res.redirect(
-        `${process.env.REDIRECT_TO_BRANCH}/branch-auth-success`
-      );
-    }
+        return res.redirect(
+          `${process.env.REDIRECT_TO_BRANCH}/branch-auth-success`
+        );
+      }
 
-       } catch (err) {
+    } catch (err) {
       console.error(err);
       res.status(500).json({
         success: false,
@@ -644,7 +644,7 @@ router.post("/app/google/user", async (req, res) => {
 });
 
 
-router.post("/app/employee/logout",appEmployeeAuth ,async (req, res) => {
+router.post("/app/employee/logout", appEmployeeAuth, async (req, res) => {
   try {
     const employee = await Employee.findOne({
       _id: req.employee.id,
@@ -689,7 +689,7 @@ router.get(
   "/app/employee/middleware",
   appEmployeeAuth,
   checkBusinessMail,
-  (req, res) => { 
+  (req, res) => {
     return res.status(200).json({
       success: true,
       employee: req.employee,
