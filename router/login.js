@@ -14,6 +14,7 @@ dotenv.config()
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 import { randomUUID } from "crypto";
+import Admin from "../models/Admin.js";
 
 
 
@@ -75,25 +76,47 @@ router.get(
 );
 
 //admin logout
-router.post("/logout", async (req, res) => {
+router.post("/logout", adminAuth, async (req, res) => {
   try {
+    const admin = await Admin.findOneAndUpdate(
+      {
+        _id: req.admin.id,
+        loginSessionId: req.admin.sid,
+      },
+      {
+        $set: {
+          loginSessionId: null,
+          loginSessionExpiresAt: null,
+        },
+      },
+      { new: true }
+    );
+
+    if (!admin) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid session",
+      });
+    }
+
     res.clearCookie("toa", {
       httpOnly: true,
       secure: process.env.SECURE,
       sameSite: process.env.SAMESITE,
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Logout successful",
+      message: "Admin logout successful",
     });
 
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: "Logout failed",
+      message: error.message,
     });
   }
+
 });
 
 
@@ -258,17 +281,59 @@ router.get(
       );
 
     if (role === "admin") {
-      res.cookie("toa", token, {
-        httpOnly: true,
-        secure: process.env.SECURE, // production true
-        sameSite: process.env.SAMESITE, // production None
-        maxAge: 100 * 24 * 60 * 60 * 1000, // 100 days
-      });
-      return res.redirect(
-          `https://www.degitalattendance.online/admin-auth-success`
-          // `${process.env.REDIRECT_TO_ADMIN}/admin-auth-success`
-      );
-    }  
+  const now = new Date();
+  const sessionId = randomUUID();
+
+  const sessionExpiry = new Date(
+    now.getTime() + 100 * 24 * 60 * 60 * 1000
+  );
+
+  // Atomic single-device login
+  const updatedAdmin = await Admin.findOneAndUpdate(
+    {
+      _id: req.user._id,
+      $or: [
+        { loginSessionId: null },
+        { loginSessionId: { $exists: false } },
+        { loginSessionExpiresAt: null },
+        { loginSessionExpiresAt: { $lte: now } },
+      ],
+    },
+    {
+      $set: {
+        loginSessionId: sessionId,
+        loginSessionExpiresAt: sessionExpiry,
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedAdmin) {
+    return res.redirect(
+      `${process.env.REDIRECT}/login?error=already_logged_in`
+    );
+  }
+
+  const adminToken = jwt.sign(
+    {
+      id: updatedAdmin._id,
+      sid: sessionId,
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: "100d" }
+  );
+
+  res.cookie("toa", adminToken, {
+    httpOnly: true,
+    secure: process.env.SECURE,
+    sameSite: process.env.SAMESITE,
+    maxAge: 100 * 24 * 60 * 60 * 1000,
+  });
+
+  return res.redirect(
+    "https://www.degitalattendance.online/admin-auth-success"
+  );
+} 
 
     if (role === "employee") {
   const now = new Date();

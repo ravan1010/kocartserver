@@ -29,6 +29,15 @@ const AdminSchema = new mongoose.Schema(
         default: [0, 0],
       },
     },
+    loginSessionId: {
+  type: String,
+  default: null,
+},
+
+loginSessionExpiresAt: {
+  type: Date,
+  default: null,
+},
     
     isActive: {
       type: Boolean,
